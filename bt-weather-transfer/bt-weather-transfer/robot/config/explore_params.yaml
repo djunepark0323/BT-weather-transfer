@@ -1,0 +1,15 @@
+# explore_lite (m-explore-ros2) parameters for robot_2
+explore_node:
+  ros__parameters:
+    robot_base_frame: base_link
+    costmap_topic: /rtabmap/map       # RTAB-Map's 2D occupancy grid
+    costmap_updates_topic: /rtabmap/map_updates
+    visualize: true
+    planner_frequency: 0.15           # how often to pick a new frontier (Hz)
+    progress_timeout: 30.0            # give up on a frontier after 30 s without progress
+    potential_scale: 3.0
+    orientation_scale: 0.0
+    gain_scale: 1.0
+    transform_tolerance: 0.3
+    min_frontier_size: 0.3            # ignore tiny frontiers (D435 noise)
+    return_to_init: false

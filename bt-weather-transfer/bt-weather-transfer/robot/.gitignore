@@ -1,0 +1,14 @@
+# 지도·기록은 크고 매번 바뀌므로 올리지 않는다 (rtabmap.db는 GitHub 100MB 제한을 넘을 수 있음)
+*.db
+*.pgm
+bt_logs/
+robot2_data/
+
+# colcon 빌드 결과
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
