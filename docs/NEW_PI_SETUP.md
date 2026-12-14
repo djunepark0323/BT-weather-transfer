@@ -94,9 +94,10 @@ sudo apt install -y git gh tmux docker.io bluez libbluetooth-dev usbutils iputil
 sudo usermod -aG docker $USER
 ```
 
-이 repo는 비공개라서 clone하려면 GitHub 로그인이 필요하다.
+repo는 공개라서 받기(clone)만 할 때는 로그인이 필요 없다.
+이 Pi에서 코드를 고쳐서 GitHub에 올릴(push) 사람만 로그인한다.
 ```bash
-gh auth login
+gh auth login     # 선택: push할 때만
 ```
 GitHub.com → HTTPS → Login with a web browser 순서로 고른다.
 화면에 나온 8자리 코드를 노트북 브라우저의 https://github.com/login/device 에 입력한다.
@@ -112,7 +113,7 @@ docker ps        # 에러 없이 빈 목록이 나오면 OK
 
 ```bash
 cd ~
-gh repo clone djunepark0323/BT-weather-transfer
+git clone https://github.com/djunepark0323/BT-weather-transfer.git
 ln -s ~/BT-weather-transfer/robot ~/robot2       # 로봇 문서의 ~/robot2 = repo 안의 robot/ 폴더
 chmod +x ~/robot2/scripts/*.sh ~/robot2/docker/*.sh
 ```
@@ -265,7 +266,7 @@ RUN.md의 `evl@evl`과 `192.168.1.156`은 예전 Pi 기준이므로, 지금 Pi�
 | `hostname -I`에 IP가 없음 | Wi-Fi 설정 확인 (2단계), 재부팅 |
 | SSH `Connection refused` | Pi에서 `sudo systemctl enable --now ssh` |
 | SSH `Host key verification failed` | 노트북에서 `ssh-keygen -R <IP>` |
-| `git clone`이 비밀번호를 묻거나 `not found` | 비공개 repo다. `gh auth login` 후 `gh repo clone ...` |
+| `git push`가 비밀번호를 물음 | `gh auth login` 후 다시 push |
 | `docker ps`가 `permission denied` | `usermod -aG docker` 후 재접속을 안 함 |
 | tmux 창마다 비밀번호를 물음 | 위와 같음 |
 | `ping 192.168.186.2` 응답 없음 | usb0 설정 확인 ([INSTALL.md 2-2](../robot/docs/INSTALL.md)), 로봇 재부팅 |
