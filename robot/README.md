@@ -20,6 +20,7 @@ cd ~/robot2
 
 | 문서 | 내용 |
 |---|---|
+| [../docs/NEW_PI_SETUP.md](../docs/NEW_PI_SETUP.md) | **새 SD카드로 처음부터**: 굽기 → SSH → 설치 → 맵 만들기 → 블루투스 좌표, 한 문서에 순서대로 |
 | [docs/INSTALL.md](docs/INSTALL.md) | 처음부터 세팅: Create 3 설정, Pi(usb0·docker·tmux), Docker 이미지 빌드, WSL2 |
 | [docs/RUN.md](docs/RUN.md) | 실행: 한 번에/하나씩 켜기, 맵 저장, 노트북에서 보기, 예전 지도로 위치 인식, 지도 확장, 블루투스 좌표 기록, 막힐 때 |
 
