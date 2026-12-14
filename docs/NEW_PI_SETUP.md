@@ -54,7 +54,12 @@ cd ~/BT-weather-transfer
 | `--rebuild` | Dockerfile이 바뀌었을 때. 이미지를 다시 빌드하고, 기존 컨테이너는 `create3-slam-old-<시각>`으로 보관한 뒤 새로 만듦 |
 | `--no-docker` | Docker는 건너뜀 (블루투스 전송만 쓸 때) |
 
-끝나면 docker 그룹을 적용하기 위해 로그아웃했다가 다시 접속한다.
+끝나면 **꼭 한 번 다시 로그인한다.** 리눅스는 그룹 권한을 로그인할 때만 읽기 때문에, 처음 설치한 사람은 누구나 한 번 필요하다.
+```bash
+tmux kill-server   # tmux도 예전 권한으로 떠 있으므로 같이 정리
+exit               # 그다음 다시 ssh 접속
+docker ps          # 에러 없이 목록이 나오면 OK
+```
 그다음 바로 [10. 맵 만들기](#10-맵-만들기-매번)로 가면 된다.
 아래 단계별 설명은 스크립트가 하는 일과 같다. 스크립트가 막히면 해당 단계를 보고 직접 한다.
 
@@ -300,7 +305,7 @@ RUN.md의 `evl@evl`과 `192.168.1.156`은 예전 Pi 기준이므로, 지금 Pi�
 | SSH `Connection refused` | Pi에서 `sudo systemctl enable --now ssh` |
 | SSH `Host key verification failed` | 노트북에서 `ssh-keygen -R <IP>` |
 | `git push`가 비밀번호를 물음 | `gh auth login` 후 다시 push |
-| `docker ps`가 `permission denied` | `usermod -aG docker` 후 재접속을 안 함 |
+| `docker ps`가 `permission denied` | 처음 설치 후 재접속을 안 함. `tmux kill-server` → `exit` → 다시 SSH 접속 (tmux가 켜져 있으면 재접속해도 예전 권한이 남음) |
 | tmux 창마다 비밀번호를 물음 | 위와 같음 |
 | `ping 192.168.186.2` 응답 없음 | usb0 설정 확인 ([INSTALL.md 2-2](../robot/docs/INSTALL.md)), 로봇 재부팅 |
 | 카메라가 `480M` | 다른 파란 포트에 꽂기, USB-C 커넥터 뒤집기 |

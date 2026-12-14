@@ -202,8 +202,18 @@ echo "  Pi IP:          $(hostname -I 2>/dev/null | awk '{print $1}')"
 echo "  블루투스 MAC:   $(bluetoothctl show 2>/dev/null | awk '/^Controller/{print $2; exit}')"
 if [ "$NEED_REBOOT" -eq 1 ]; then
   warn "usb0 설정을 적용하려면 재부팅: sudo reboot  → 다시 접속 후 ping -c 3 192.168.186.2"
-elif [ "$NEED_RELOGIN" -eq 1 ]; then
-  warn "docker 그룹 적용: 로그아웃(exit) 후 다시 SSH 접속"
+fi
+# 지금 이 터미널(과 그 tmux)에 docker 그룹이 아직 없으면, 재접속 안내를 크게 띄운다.
+# (그룹은 로그인할 때만 읽히므로 처음 설치한 사람은 누구나 한 번 필요하다)
+if [ "$NEED_RELOGIN" -eq 1 ] || ! id -nG | tr ' ' '\n' | grep -qx docker; then
+  printf '\n\033[1;41;97m%s\033[0m\n' "  ⚠ 꼭 한 번: 다시 로그인해야 docker를 sudo 없이 쓸 수 있습니다  "
+  cat <<'EOF'
+     1) tmux kill-server     ← tmux도 예전 권한으로 떠 있으므로 같이 정리
+     2) exit                 ← SSH 끊기
+     3) 다시 ssh 접속
+     4) docker ps            ← 에러 없이 목록이 나오면 OK
+  안 하면: docker 명령이 "permission denied", start_all.sh가 창마다 비밀번호를 묻습니다.
+EOF
 fi
 echo
 echo "  다음: 카메라 확인  lsusb -t | grep -B2 -i video   (5000M 이면 OK)"
