@@ -37,11 +37,15 @@ if [ -n "$SAVE" ]; then
   OUT="$HOME/maps/$SAVE"
   mkdir -p "$OUT"
   log "2D 지도 저장 중..."
-  if $DOCKER exec "$CONTAINER" bash -ic "mkdir -p /root/ws/maps && ros2 run nav2_map_server map_saver_cli -f /root/ws/maps/$SAVE --ros-args -r map:=/rtabmap/map" 2>/dev/null | grep -q "Map saved"; then
+  # ROS 2 로그는 stderr로 나오므로 2>&1 로 합쳐서 본다 (2>/dev/null 이면 "Map saved"를 못 봐서 성공해도 실패로 나왔음).
+  # 판정은 로그 문구 대신 실제 파일이 생겼는지로 한다.
+  $DOCKER exec "$CONTAINER" bash -ic "mkdir -p /root/ws/maps && rm -f /root/ws/maps/$SAVE.pgm /root/ws/maps/$SAVE.yaml && ros2 run nav2_map_server map_saver_cli -f /root/ws/maps/$SAVE --ros-args -r map:=/rtabmap/map -p save_map_timeout:=10.0" >/tmp/stop_all_mapsaver.log 2>&1
+  if $DOCKER exec "$CONTAINER" test -s "/root/ws/maps/$SAVE.pgm"; then
     $DOCKER cp "$CONTAINER:/root/ws/maps/$SAVE.pgm"  "$OUT/" && \
     $DOCKER cp "$CONTAINER:/root/ws/maps/$SAVE.yaml" "$OUT/" && log "2D 지도 → $OUT/"
   else
-    warn "2D 지도 저장 실패 (RTAB-Map이 꺼져 있거나 /rtabmap/map이 없음)"
+    warn "2D 지도 저장 실패 (RTAB-Map이 꺼져 있거나 /rtabmap/map이 없음). 로그: /tmp/stop_all_mapsaver.log"
+    warn "3D 지도(rtabmap_$SAVE.db)는 아래에서 따로 저장되며, 거기서 2D 지도를 다시 뽑을 수 있습니다."
   fi
 fi
 
