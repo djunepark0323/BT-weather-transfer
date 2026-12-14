@@ -199,7 +199,9 @@ fi
 
 # ---------- 요약 ----------
 step "완료"
-echo "  Pi IP:          $(hostname -I 2>/dev/null | awk '{print $1}')"
+# 바깥(공유기)으로 나가는 주소. hostname -I의 첫 번째는 docker(172.17.x)나 usb0일 수 있어서 쓰지 않는다.
+PI_IP="$(ip -4 route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if($i=="src"){print $(i+1); exit}}')"
+echo "  Pi IP:          ${PI_IP:-알 수 없음 (hostname -I 로 확인)}"
 echo "  블루투스 MAC:   $(bluetoothctl show 2>/dev/null | awk '/^Controller/{print $2; exit}')"
 if [ "$NEED_REBOOT" -eq 1 ]; then
   warn "usb0 설정을 적용하려면 재부팅: sudo reboot  → 다시 접속 후 ping -c 3 192.168.186.2"
