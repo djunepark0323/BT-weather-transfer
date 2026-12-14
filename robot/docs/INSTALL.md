@@ -95,8 +95,9 @@ lsusb -t | grep -B2 -i video     # 5000M 이면 USB 3 OK, 480M 이면 다른 포
 
 ```bash
 cd ~
-git clone https://github.com/<사용자명>/<repo이름>.git robot2
-cd robot2
+git clone https://github.com/djunepark0323/BT-weather-transfer.git
+ln -s ~/BT-weather-transfer/robot ~/robot2    # 아래 문서의 ~/robot2 = repo 안의 robot/ 폴더
+cd ~/robot2
 chmod +x scripts/*.sh docker/*.sh
 ```
 

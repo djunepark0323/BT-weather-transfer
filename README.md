@@ -84,15 +84,15 @@ Run as your normal user, not with `sudo`. The scripts ask for sudo themselves.
 
 **Pi (receiver):**
 ```bash
-git clone https://github.com/<you>/bt-weather-transfer.git
-cd bt-weather-transfer/pi
+git clone https://github.com/djunepark0323/BT-weather-transfer.git
+cd BT-weather-transfer/pi
 ./install.sh --allow <JETSON_MAC>
 ```
 
 **Jetson (sender), with fake weather data for testing:**
 ```bash
-git clone https://github.com/<you>/bt-weather-transfer.git
-cd bt-weather-transfer/jetson
+git clone https://github.com/djunepark0323/BT-weather-transfer.git
+cd BT-weather-transfer/jetson
 ./install.sh --pi <PI_MAC> --fake --fake-interval 10
 ```
 
