@@ -27,6 +27,7 @@ DO_USB0=0
 DO_DOCKER=1
 REBUILD=0
 BT_ALLOW=""
+ORIG_ARGS=("$@")   # 아래 옵션 처리에서 shift로 비워지므로, tmux로 다시 실행할 때 쓸 원래 인자를 저장
 
 usage() { sed -n '2,18p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
 while [ $# -gt 0 ]; do
@@ -54,7 +55,7 @@ if [ -z "${TMUX:-}" ] && [ -z "${SETUP_NO_TMUX:-}" ] && command -v tmux >/dev/nu
   fi
   echo "tmux 세션 'setup' 안에서 실행합니다. SSH가 끊기면 다시 접속해서: tmux attach -t setup"
   sleep 2
-  exec tmux new -s setup "$(printf '%q ' "$0" "$@"); echo; echo '끝. 이 창을 닫으려면 Enter'; read -r _"
+  exec tmux new -s setup "$(printf '%q ' "$0" "${ORIG_ARGS[@]}"); echo; echo '끝. 이 창을 닫으려면 Enter'; read -r _"
 fi
 
 [ "$(id -u)" -ne 0 ] || die "sudo 없이 일반 사용자로 실행하세요: ./setup.sh (필요할 때 sudo 비밀번호를 묻습니다)"
