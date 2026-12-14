@@ -336,7 +336,12 @@ class BtPoseLogger(Node):
     def close(self):
         if self.stage in ("pause", "goto", "wait"):
             # Stopped (Ctrl+C) in the middle of a stop: don't leave explore paused
-            self._explore(True)
+            try:
+                self._explore(True)
+            except Exception:
+                # Ctrl+C already shut ROS down, so we can no longer publish
+                print("\n! Exploration may still be paused. To resume it, run in the container:\n"
+                      "  ros2 topic pub --once /explore/resume std_msgs/msg/Bool '{data: true}'\n", flush=True)
         self._write_summary()
         self.csv_file.close()
         self.sock.close()

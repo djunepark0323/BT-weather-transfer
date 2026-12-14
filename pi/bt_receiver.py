@@ -128,6 +128,10 @@ def handle_one_file(conn, peer, dirs, state, max_size):
         first = conn.recv(8)
     except socket.timeout:
         raise ConnectionError("timed out waiting for data")
+    except OSError as e:
+        # Between files. Over RFCOMM a sender that hangs up after its last OK shows up
+        # as "Connection reset by peer" instead of a clean EOF; it is still a normal close.
+        raise ConnectionError(f"no more files (normal close: {e.strerror or e})")
     if not first:
         raise ConnectionError("no more files (normal close)")
     seq_bytes = first + recv_exact(conn, 8 - len(first))
