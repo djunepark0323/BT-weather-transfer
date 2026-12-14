@@ -23,7 +23,7 @@ DATA="$HOME/robot2_data"
 
 if docker ps >/dev/null 2>&1; then D=docker; else D="sudo docker"; fi
 
-if $D inspect "$NAME" >/dev/null 2>&1; then
+if $D container inspect "$NAME" >/dev/null 2>&1; then
   echo "이미 '$NAME' 컨테이너가 있습니다."
   echo "  기존 것을 남겨두려면:  $D rename $NAME ${NAME}-old"
   echo "  지우고 새로 만들려면:  $D rm -f $NAME   (컨테이너 안에만 있던 파일은 사라짐)"

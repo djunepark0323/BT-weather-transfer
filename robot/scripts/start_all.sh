@@ -75,7 +75,7 @@ else
   sudo -v || die "sudo 실패"
 fi
 
-$DOCKER inspect "$CONTAINER" >/dev/null 2>&1 || die "컨테이너 $CONTAINER 가 없습니다"
+$DOCKER container inspect "$CONTAINER" >/dev/null 2>&1 || die "컨테이너 $CONTAINER 가 없습니다"
 
 # 컨테이너 안에서 ROS 명령 실행 (.bashrc 읽음)
 cros() { $DOCKER exec "$CONTAINER" bash -ic "$1" 2>/dev/null; }

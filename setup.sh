@@ -169,7 +169,7 @@ else
     ok "이미지 $IMAGE 이미 있음 (새로 빌드: --rebuild)"
   fi
 
-  if $D inspect "$CONTAINER" >/dev/null 2>&1; then
+  if $D container inspect "$CONTAINER" >/dev/null 2>&1; then
     if [ "$REBUILD" -eq 1 ]; then
       OLD="${CONTAINER}-old-$(date +%Y%m%d_%H%M%S)"
       $D stop "$CONTAINER" >/dev/null 2>&1 || true
@@ -180,7 +180,7 @@ else
       ok "컨테이너 $CONTAINER 이미 있음"
     fi
   fi
-  if ! $D inspect "$CONTAINER" >/dev/null 2>&1; then
+  if ! $D container inspect "$CONTAINER" >/dev/null 2>&1; then
     # run_container.sh는 sudo 여부를 스스로 판단한다
     "$ROBOT_DIR/docker/run_container.sh"
     ok "컨테이너 $CONTAINER 생성"
