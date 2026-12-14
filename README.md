@@ -47,6 +47,8 @@ Only the Python standard library is used; there is nothing to `pip install`.
 
 ## 1. Pair the two machines (once)
 
+> Step-by-step pairing in Korean, with the problems we actually hit (sender blocking discovery, half-pairing, discoverable timeout, range, re-flashed SD card) and fixes: [docs/NEW_PI_SETUP.md §9](docs/NEW_PI_SETUP.md#9-블루투스-선택-좌표-기록이나-파일-전송을-쓸-때)
+
 Find each machine's Bluetooth MAC with `bluetoothctl show` (the `Controller` line).
 
 On the **Pi**:

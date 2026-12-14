@@ -200,29 +200,143 @@ tmux new -s build                  # 이 안에서 위 docker build 실행
 
 ## 9. 블루투스 (선택: 좌표 기록이나 파일 전송을 쓸 때)
 
-**페어링** ([README 1단계](../README.md#1-pair-the-two-machines-once))
+순서: **MAC 확인 → 두 기기에 서비스 설치 → 송신 잠깐 멈춤 → 페어링 → 송신 다시 켜기 → 전송 확인**.
+페어링은 한 번만 하면 된다. 단, **Pi의 SD카드를 새로 구웠으면 다시 해야 한다** (아래 9-0).
 
-Jetson이 예전 SD카드와 페어링한 적이 있으면, 그 기록을 먼저 지운다.
-Pi 본체가 같아서 MAC이 같아도, 페어링 키는 예전 SD카드에 있었으므로 다시 페어링해야 한다.
+> 문서의 `<PI_MAC>`, `<JETSON_MAC>`은 자리 표시다. 칠 때는 `< >` 없이 값만 넣는다.
+> `--bt-mac <58:02:...>`처럼 괄호까지 치면 셸이 `<`를 "파일에서 읽기"로 받아 `No such file or directory`가 난다.
+
+### 9-0. 미리 알아둘 것
+
+- **블루투스 MAC 확인**: 각 기기에서 `bluetoothctl show | grep Controller`. 아무것도 안 나오면 `sudo systemctl start bluetooth` 후 다시.
+- **MAC은 본체에 붙어 있다.** SD카드를 다른 Pi로 옮기면 MAC(과 IP)이 바뀐다. 같은 Pi라면 MAC은 그대로다.
+- **페어링 키는 SD카드에 있다.** 같은 Pi라도 SD카드를 새로 구우면 Pi는 키를 잊고, Jetson은 예전 키를 기억한다.
+  이 상태로는 연결이 안 되므로 **양쪽 다 지우고 새로 페어링**한다.
+- **창 두 개를 쓴다.** 지금 어느 기기인지 헷갈리면 프롬프트와 `bluetoothctl`의 `Controller` 줄을 본다:
+  `[CHG] Controller XX:XX:...`에 나오는 MAC이 **그 창의 기기 자신**이다.
+- **가까이 둔다.** 페어링할 때는 두 기기를 1~2 m 안에 둔다. 로봇이 탐색 중이면 먼저 멈춘다 (`./scripts/stop_all.sh`).
+  탐색 중인 로봇은 멀리 가 있어서, 두 기기 모두 주변 기기는 잘 보는데 **서로만 안 보이는** 일이 생긴다.
+
+### 9-1. 서비스 설치
+
+**Pi (수신)**
 ```bash
-# Jetson에서
-bluetoothctl remove <PI_MAC>
+cd ~/BT-weather-transfer
+./setup.sh --bt-allow <JETSON_MAC>      # 또는: cd pi && ./install.sh --allow <JETSON_MAC>
+which hcitool btmgmt                     # 둘 중 하나는 나와야 신호 세기를 읽을 수 있다
 ```
-그다음 README 1단계대로 양쪽에서 pair와 trust를 한다.
 
-**수신 서비스 설치** (Pi)
+**Jetson (송신)**. 코드를 받은 적이 없으면 먼저 받는다.
 ```bash
-cd ~/BT-weather-transfer/pi
-./install.sh --allow <JETSON_MAC>
-which hcitool btmgmt      # 둘 중 하나는 나와야 신호 세기를 읽을 수 있다
-```
-
-**송신 서비스** (Jetson). Pi의 MAC이 바뀌었다면 새 MAC으로 다시 설치한다.
-```bash
+sudo apt install -y git bluez libbluetooth-dev
+git clone https://github.com/djunepark0323/BT-weather-transfer.git
 cd BT-weather-transfer/jetson
 ./install.sh --pi <PI_MAC> --interval 3 --fake --fake-interval 2
 ```
-`--interval 3`: 3초마다 연결을 시도해서 신호 세기를 더 자주 잰다 (기본 10초).
+- `--interval 3`: 3초마다 연결을 시도해서 신호 세기를 더 자주 잰다 (기본 10초).
+- 설치하자마자 송신 서비스가 켜져서, 페어링 전이라도 계속 연결을 시도한다. 실패하는 동안 `journalctl -u bt-sender -f`에는 `QUEUED`만 쌓인다. 정상이다.
+- `sudo` 비밀번호는 **그 기기의** 계정 비밀번호다. 노트북(WSL) 창에서 치고 있지 않은지 프롬프트를 확인한다.
+
+### 9-2. 페어링 전: Jetson 송신 잠깐 멈추기 (중요)
+
+송신 서비스가 몇 초마다 Pi에 연결을 시도하는 동안에는 **Jetson이 블루투스 검색을 못 한다**.
+`scan on`을 해도 목록이 하나도 안 나오거나 `Failed to start discovery: org.bluez.Error.InProgress`가 뜬다.
+그리고 페어링이 안 된 동안 가짜 데이터가 계속 쌓인다 (몇백 개).
+
+**[Jetson]**
+```bash
+sudo systemctl stop bt-sender fake-weather
+rm -f ~/bt_out/queue/*            # 테스트용 파일이라 지워도 된다 (안 지우면 연결되는 순간 한꺼번에 보낸다)
+sudo systemctl restart bluetooth
+rfkill list bluetooth             # Soft blocked: yes 면 sudo rfkill unblock bluetooth
+```
+
+### 9-3. 페어링
+
+**`bluetoothctl` 안에서는 한 줄씩** 치고, 결과가 나온 뒤 다음 줄을 친다.
+여러 줄을 한꺼번에 붙여넣으면 `bluetoothctl`이 켜지는 동안 앞줄 몇 개가 무시된다.
+`bluetoothctl` 밖(`$` 프롬프트)에서 치면 `power: command not found`가 난다.
+
+**1) [Pi 창] 찾을 수 있는 상태로**
+```
+bluetoothctl
+remove <JETSON_MAC>          ← 예전 기록이 있으면. not available 이면 괜찮다
+power on
+agent on
+default-agent
+pairable on
+discoverable-timeout 0       ← 이게 없으면 몇 분 뒤 저절로 Discoverable: no 로 꺼진다
+discoverable on
+```
+`Discoverable: yes`가 나오면 이 창은 **열어 둔 채로** 둔다.
+
+**2) [Jetson 창] 예전 기록 지우고 찾기**
+```
+bluetoothctl
+remove <PI_MAC>              ← Device has been removed / not available 둘 다 괜찮다
+power on
+agent on
+default-agent
+scan on
+```
+목록에 `[NEW] Device <PI_MAC> evl2`(Pi의 hostname)가 나올 때까지 기다린다 (길면 30초 이상).
+화면이 계속 올라가도 입력은 된다.
+```
+scan off
+pair <PI_MAC>
+```
+
+**3) 확인 질문에 양쪽 모두 `yes`**
+`Confirm passkey 123456 (yes/no):`가 **Jetson 창과 Pi 창 양쪽에** 뜬다. **둘 다** `yes`.
+한쪽만 `yes` 하면 키가 한쪽에만 저장되는 **반쪽 페어링**이 된다 (아래 9-5에서 확인).
+검색 결과 때문에 화면이 올라가서 질문이 안 보여도, `yes` 치고 Enter 하면 된다.
+
+**4) 신뢰 등록하고 닫기**
+```
+[Jetson 창]  trust <PI_MAC>       → exit
+[Pi 창]      trust <JETSON_MAC>   → discoverable off → exit
+```
+Jetson에서 `trust`가 `not available`이면: 검색을 끄면서 목록에서 지워진 것이다.
+연결은 Jetson이 Pi에 거는 방향이라 **페어링(키)만 되어 있으면 Jetson 쪽 trust는 없어도 된다**. 9-5로 확인한다.
+
+**방향을 바꿔도 된다.** Jetson 검색에 Pi가 안 나오면, 반대로 Pi가 Jetson을 찾게 한다:
+Jetson에서 `pairable on` → `discoverable-timeout 0` → `discoverable on`,
+Pi에서 `scan on` → `[NEW] Device <JETSON_MAC> ubuntu`(Jetson hostname)가 보이면 `scan off` → `pair <JETSON_MAC>` → 양쪽 `yes`.
+
+### 9-4. 송신 다시 켜기
+
+**[Jetson]**
+```bash
+sudo systemctl start fake-weather bt-sender
+journalctl -u bt-sender -f        # Pi in range, sending N file(s) → SENT seq=... 이면 성공
+```
+
+### 9-5. 확인
+
+| 어디서 | 명령 | 정상 |
+|---|---|---|
+| Jetson | `bluetoothctl paired-devices` | `Device <PI_MAC> evl2` |
+| Pi | `bluetoothctl info <JETSON_MAC> \| grep -E "Paired\|Trusted"` | `Paired: yes`, `Trusted: yes` |
+| Pi | `systemctl is-active bt-receiver` | `active` |
+| Pi | `ls ~/bt_data/raw \| wc -l` | 0보다 큼 (계속 늘어남) |
+| Jetson | `ls ~/bt_out/queue \| wc -l` | 0~2 (쌓이지 않음) |
+
+### 9-6. 블루투스가 막힐 때
+
+| 증상 | 원인 / 해결 |
+|---|---|
+| Jetson 로그에 `QUEUED`만 있고 `SENT`가 없음, Pi `~/bt_data/raw`가 비어 있음 | 페어링 안 됨. `journalctl -u bt-sender --no-pager \| grep -m3 "not reachable"`로 이유 확인 후 9-2부터 |
+| Pi `bluetoothctl info <JETSON_MAC>`이 아무것도 안 나옴 | Pi가 Jetson을 모른다 (SD카드를 새로 구운 경우). 9-2부터 |
+| Jetson `scan on`에 목록이 하나도 안 나옴 / `Error.InProgress` | 송신 서비스가 블루투스를 붙잡고 있다. 9-2 (`stop bt-sender`) |
+| 주변 기기는 보이는데 상대 기기만 안 보임 | 거리. 1~2 m 안으로 (로봇이 탐색 중이면 멈추고 가져오기). 상대 창의 `Discoverable: yes` 확인 |
+| 상대 기기가 보이다가 사라짐 / 처음엔 됐는데 안 보임 | `discoverable`이 시간 지나 꺼짐. `discoverable-timeout 0` → `discoverable on` |
+| `pair` 후 한쪽 `paired-devices`가 비어 있음 | 반쪽 페어링 (한쪽만 `yes`). 양쪽 `remove` 후 9-3 다시, 질문에 양쪽 `yes` |
+| `pair <자기 MAC>` → `not available` | 상대 창이 아니라 자기 창에서 쳤다. `Controller` MAC으로 어느 창인지 확인 |
+| `bluetoothctl` 안에서 `bluetoothctl` → `Invalid command` | 이미 안에 들어와 있다. 그대로 다음 명령을 친다 |
+| `power: command not found` | `bluetoothctl` 밖에서 쳤다. 먼저 `bluetoothctl` |
+| `./install.sh: Permission denied` | 예전 버전 문제. `git pull` 하거나 `bash install.sh ...` |
+| Pi 로그에 `Rejected connection from unauthorized device` | 수신 허용 MAC이 다름. `./setup.sh --bt-allow <JETSON_MAC>` |
+| 연결되자마자 `SENT`가 수백 줄 | 페어링 전에 쌓인 파일을 한꺼번에 보내는 중. 정상. 다음부터는 9-2에서 큐를 비운다 |
 
 ## 10. 맵 만들기 (매번)
 
