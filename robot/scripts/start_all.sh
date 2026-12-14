@@ -15,7 +15,7 @@
 #   B_camera   D435
 #   C_rtabmap  카메라 위치 TF + RTAB-Map
 #   D_nav2     Nav2
-#   E_explore  undock + explore  ← 명령만 입력해 두고 Enter는 직접 누른다 (로봇이 움직이므로)
+#   E_explore  undock + 제자리 한 바퀴 + explore  ← 명령만 입력해 두고 Enter는 직접 누른다 (로봇이 움직이므로)
 #   F_btlog    bt_pose_logger.py          (--bt-mac 줬을 때)
 #   G_bttx     기존 블루투스 자동전송      (--bt-cmd 줬을 때, Pi 호스트)
 #   H_btmon    bt_rssi_monitor.py         (--bt-mac 줬을 때, Pi 호스트, sudo 비밀번호 입력)
@@ -206,8 +206,13 @@ wait_for "Nav2 active" 120 \
 # 3. E (명령만 입력해 둠, Enter는 사용자가)
 # =============================================================================
 UNDOCK='ros2 action send_goal /robot_2/undock irobot_create_msgs/action/Undock "{}"'
+# 제자리 한 바퀴: 카메라는 앞만 보므로, 출발 전에 주변을 한 번 둘러봐야 지도가 생긴다.
+# 안 하면 explore가 로봇 바로 옆(아직 안 본 곳)을 목표로 골라, Nav2가 "도착"과 재시도를 끝없이 반복하며 멈춰 있는다.
+SPIN='ros2 action send_goal /robot_2/rotate_angle irobot_create_msgs/action/RotateAngle "{angle: 6.28, max_rotation_speed: 0.5}"'
+EXPLORE='ros2 run explore_lite explore --ros-args --params-file /root/ws/config/explore_params.yaml'
 if [ "$MODE" = mapping ]; then
-  ctr_win E_explore "$UNDOCK && ros2 run explore_lite explore --ros-args --params-file /root/ws/config/explore_params.yaml" 0
+  # undock은 이미 도크 밖이면 실패할 수 있으므로 ; 로 이어서, 실패해도 다음으로 넘어가게 한다
+  ctr_win E_explore "$UNDOCK; $SPIN; $EXPLORE" 0
 else
   ctr_win E_explore "$UNDOCK" 0
 fi

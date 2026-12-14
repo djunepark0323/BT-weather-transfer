@@ -112,7 +112,7 @@ SSH 창을 여러 개 열 필요 없이, Pi에서 스크립트 하나로 A~D(+�
 | 1 | B_camera | D435 |
 | 2 | C_rtabmap | 카메라 위치 TF + RTAB-Map |
 | 3 | D_nav2 | Nav2 |
-| 4 | E_explore | undock + explore (Enter 대기) |
+| 4 | E_explore | undock + 제자리 한 바퀴 + explore (Enter 대기) |
 | 5~7 | F_btlog / G_bttx / H_btmon | 블루투스 (옵션 줬을 때만). H에서 sudo 비밀번호 입력 |
 | 마지막 | check | 빈 컨테이너 셸 (확인 명령용) |
 
@@ -568,6 +568,7 @@ sudo docker cp create3-slam:/root/ws/bt_logs ~/bt_logs
 | `ros2 topic pub ... cmd_vel`이 `Waiting for at least 1 matching subscription` | Create 3가 명령을 못 받는 중. `ros2 topic info /robot_2/cmd_vel`로 Subscription count 확인. 0이면 컨테이너 재시작(1-1)으로 중복 노드 정리 |
 | `No RealSense devices were found!` | 카메라 다시 꽂기, 파란 포트, 데이터 선 |
 | `/map` 토픽이 없음 | 정상. 이름이 `/rtabmap/map` |
+| 로봇이 조금 가다 멈추고, D_nav2 창에 `Begin navigating from (x, y) to (거의 같은 x, y)` → `Reached the goal!` → `Goal succeeded`가 끝없이 반복 | explore가 로봇 바로 옆(카메라가 아직 안 본 곳)을 목표로 고름. 목표가 0.25 m 안이라 즉시 "도착"하고 같은 목표를 다시 보낸다. E 창에서 Ctrl+C → check 창에서 제자리 한 바퀴: `ros2 action send_goal /robot_2/rotate_angle irobot_create_msgs/action/RotateAngle "{angle: 6.28, max_rotation_speed: 0.5}"` → E 창에서 explore만 다시 실행. (`start_all.sh`는 출발 전에 한 바퀴 돌도록 되어 있음) |
 | explore가 `Waiting for costmap`에서 멈춤 | 로봇을 손으로 살짝 밀기 |
 | explore가 금방 `tried out`으로 끝남 + 로봇 안 움직임 | Nav2 명령이 로봇에 안 닿음. 위의 cmd_vel 항목 확인, 터미널 D에 `Failed`/`Aborting` 확인 |
 | Nav2가 `Timed out waiting for transform ... map` | RTAB-Map(터미널 C)이 아직 지도를 못 만듦. 카메라 토픽 확인 |
