@@ -34,9 +34,10 @@
 sudo apt update && sudo apt install -y git tmux
 git clone https://github.com/djunepark0323/BT-weather-transfer.git
 cd BT-weather-transfer
-tmux new -s setup        # SSH가 끊겨도 계속되게 (잠깐 나가기: Ctrl+b 다음 d / 다시 보기: tmux attach -t setup)
 ./setup.sh               # 도구 설치 + ~/robot2 링크 + Docker 이미지 빌드(20~40분) + 컨테이너
 ```
+`setup.sh`는 스스로 tmux 세션 `setup`을 열고 그 안에서 돈다. SSH가 끊겨도 계속되므로, 다시 접속해서 `tmux attach -t setup`으로 들어가면 된다.
+잠깐 나가려면 `Ctrl+b` 다음 `d`를 누른다.
 
 로봇에 옮긴 다음(7단계) 실행한다.
 ```bash

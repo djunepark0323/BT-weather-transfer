@@ -11,8 +11,9 @@
 #   ./setup.sh --no-docker              # Docker 빌드·컨테이너는 건너뜀 (블루투스만 쓸 때)
 #
 # 여러 번 실행해도 된다. 이미 된 단계는 건너뛴다.
-# 이미지 빌드는 처음에 20~40분 걸린다. SSH가 끊겨도 계속되게 tmux 안에서 실행하는 것을 추천:
-#   tmux new -s setup     (잠깐 나가기: Ctrl+b 다음 d / 다시 보기: tmux attach -t setup)
+# 이미지 빌드는 처음에 20~40분 걸린다. tmux 밖에서 실행하면 tmux 세션 "setup"을 스스로 열어
+# 그 안에서 돌기 때문에 SSH가 끊겨도 계속된다.
+#   잠깐 나가기: Ctrl+b 다음 d   /   다시 보기: tmux attach -t setup
 # =============================================================================
 set -euo pipefail
 
@@ -43,6 +44,18 @@ step() { printf '\n\033[1;36m[setup] %s\033[0m\n' "$*"; }
 ok()   { printf '\033[1;32m  ✓ %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33m  ! %s\033[0m\n' "$*"; }
 die()  { printf '\033[1;31m  ✗ %s\033[0m\n' "$*" >&2; exit 1; }
+
+# SSH가 끊겨도 계속되도록, tmux 밖에서 실행하면 tmux 세션 "setup" 안에서 스스로 다시 실행한다.
+if [ -z "${TMUX:-}" ] && [ -z "${SETUP_NO_TMUX:-}" ] && command -v tmux >/dev/null 2>&1; then
+  if tmux has-session -t setup 2>/dev/null; then
+    echo "이미 setup 세션이 있습니다. 들어가기: tmux attach -t setup"
+    echo "(새로 하려면 그 안에서 exit 한 뒤 다시 ./setup.sh)"
+    exit 1
+  fi
+  echo "tmux 세션 'setup' 안에서 실행합니다. SSH가 끊기면 다시 접속해서: tmux attach -t setup"
+  sleep 2
+  exec tmux new -s setup "$(printf '%q ' "$0" "$@"); echo; echo '끝. 이 창을 닫으려면 Enter'; read -r _"
+fi
 
 [ "$(id -u)" -ne 0 ] || die "sudo 없이 일반 사용자로 실행하세요: ./setup.sh (필요할 때 sudo 비밀번호를 묻습니다)"
 [ -d "$ROBOT_DIR" ] || die "$ROBOT_DIR 가 없습니다. repo 폴더 안의 setup.sh를 실행하세요."
