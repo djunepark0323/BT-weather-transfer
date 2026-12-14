@@ -25,6 +25,38 @@
 1~6은 책상에서 하는 것을 추천한다. 설치한 것은 전부 SD카드에 남으므로 나중에 로봇으로 옮겨도 그대로 있다.
 그리고 Docker 빌드처럼 오래 걸리는 작업은 전원과 네트워크가 안정적인 책상에서 하는 편이 안전하다.
 
+## 빠른 방법: `setup.sh`
+
+3단계(SSH 접속)까지 마친 다음, 4~6단계와 8~9단계의 설치를 `setup.sh` 하나로 할 수 있다.
+여러 번 실행해도 된다. 이미 된 단계는 건너뛴다.
+
+```bash
+sudo apt update && sudo apt install -y git tmux
+git clone https://github.com/djunepark0323/BT-weather-transfer.git
+cd BT-weather-transfer
+tmux new -s setup        # SSH가 끊겨도 계속되게 (잠깐 나가기: Ctrl+b 다음 d / 다시 보기: tmux attach -t setup)
+./setup.sh               # 도구 설치 + ~/robot2 링크 + Docker 이미지 빌드(20~40분) + 컨테이너
+```
+
+로봇에 옮긴 다음(7단계) 실행한다.
+```bash
+cd ~/BT-weather-transfer
+./setup.sh --usb0                     # Create 3 USB 네트워크 설정 → 끝나면 sudo reboot
+./setup.sh --bt-allow <JETSON_MAC>    # 블루투스 수신 서비스 (Jetson과 페어링한 뒤)
+```
+
+| 옵션 | 하는 일 |
+|---|---|
+| (없음) | 도구 설치, docker 그룹, `~/robot2` 링크, 이미지 빌드, 컨테이너 생성 |
+| `--usb0` | `config.txt`, `cmdline.txt`, netplan에 usb0 설정 추가 (원본은 `.bak_<시각>`으로 백업). 재부팅 필요 |
+| `--bt-allow <MAC>` | `pi/install.sh --allow <MAC>` 실행 |
+| `--rebuild` | Dockerfile이 바뀌었을 때. 이미지를 다시 빌드하고, 기존 컨테이너는 `create3-slam-old-<시각>`으로 보관한 뒤 새로 만듦 |
+| `--no-docker` | Docker는 건너뜀 (블루투스 전송만 쓸 때) |
+
+끝나면 docker 그룹을 적용하기 위해 로그아웃했다가 다시 접속한다.
+그다음 바로 [10. 맵 만들기](#10-맵-만들기-매번)로 가면 된다.
+아래 단계별 설명은 스크립트가 하는 일과 같다. 스크립트가 막히면 해당 단계를 보고 직접 한다.
+
 ---
 
 ## 1. SD카드 굽기 (Windows 노트북)

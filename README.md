@@ -31,7 +31,7 @@ at boot, and restart themselves if they stop.
 | Half-sent files never count | Pi writes to `incoming/*.part` and moves to `raw/` only after the hash matches | Connection dropped mid-file |
 | Whole history matches | `tools/verify_transfer.py` reconciles both logs and re-hashes `raw/` | Lost records, files changed on disk later |
 
-**Setting up a new Raspberry Pi from a blank SD card (Korean, step by step):** [docs/NEW_PI_SETUP.md](docs/NEW_PI_SETUP.md)
+**Setting up a new Raspberry Pi from a blank SD card (Korean, step by step):** [docs/NEW_PI_SETUP.md](docs/NEW_PI_SETUP.md) — or just run `./setup.sh` on the Pi (`--help` for options)
 
 ## Requirements
 
