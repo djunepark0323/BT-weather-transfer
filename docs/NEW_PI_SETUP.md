@@ -247,7 +247,7 @@ cd ~/robot2
 
 **출발**
 - **E_explore 창**(`Ctrl+b` 다음 `4`)에서 로봇 주변에 걸릴 게 없는지 보고 **Enter**를 누른다.
-  로봇이 도크에서 나와 제자리에서 한 바퀴 돌며 주변을 본 다음, 혼자 돌아다니며 지도를 그린다.
+  로봇이 도크에서 나와 explore를 켜고, 제자리에서 한 바퀴 돌며 주변을 본 다음, 혼자 돌아다니며 지도를 그린다.
 - 블루투스를 켰다면 **F_btlog 창**(`Ctrl+b` 다음 `5`)에 이런 줄이 뜬다.
   ```
   CONNECTED  rssi=-6  at (2.25, -1.33)
@@ -309,7 +309,7 @@ RUN.md의 `evl@evl`과 `192.168.1.156`은 예전 Pi 기준이므로, 지금 Pi�
 | tmux 창마다 비밀번호를 물음 | 위와 같음 |
 | `start_all.sh`: `시간 초과: 로봇 토픽 (/robot_2/odom)` | Pi나 SD카드를 바꾼 직후에 흔하다. `start_all.sh`가 로봇을 자동으로 한 번 재부팅하고 다시 기다린다. 직접 할 때는 `curl -X POST http://192.168.186.2/api/reboot` 후 **링 라이트가 흰색으로 멈출 때까지 (1~2분)** 기다린다. 재부팅 중에는 `/robot_2/cmd_vel` 등 몇 개만 보이는 게 정상. 재부팅 요청을 연달아 보내지 말 것 |
 | 재부팅해도 로봇 토픽이 계속 없음 | 노트북에서 `ssh -L 8080:192.168.186.2:80 사용자명@<Pi IP>` → 브라우저 `http://localhost:8080` → Application → Configuration: Namespace `/robot_2`, RMW `rmw_fastrtps_cpp`, Domain `0` |
-| 로봇이 조금 가다 멈춤, D_nav2에 `Reached the goal!` / `Goal succeeded`만 끝없이 반복 | 로봇 주변을 아직 못 봐서 생김. [RUN.md 8. 막힐 때](../robot/docs/RUN.md)의 같은 항목: 제자리 한 바퀴 후 explore 다시 실행 |
+| 로봇이 조금 가다 멈춤, D_nav2에 `Reached the goal!` / `Goal succeeded`만 끝없이 반복 | 로봇 주변을 아직 못 봐서 생김. [RUN.md 8. 막힐 때](../robot/docs/RUN.md)의 같은 항목: explore를 켜 둔 채 제자리 한 바퀴 |
 | `ping 192.168.186.2` 응답 없음 | usb0 설정 확인 ([INSTALL.md 2-2](../robot/docs/INSTALL.md)), 로봇 재부팅 |
 | 카메라가 `480M` | 다른 파란 포트에 꽂기, USB-C 커넥터 뒤집기 |
 | F_btlog에 `CONNECTED`가 안 뜸 | Jetson `bt-sender` 동작 확인 (`journalctl -u bt-sender -f`), 페어링 확인 |

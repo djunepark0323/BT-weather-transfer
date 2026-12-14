@@ -208,11 +208,14 @@ wait_for "Nav2 active" 120 \
 UNDOCK='ros2 action send_goal /robot_2/undock irobot_create_msgs/action/Undock "{}"'
 # 제자리 한 바퀴: 카메라는 앞만 보므로, 출발 전에 주변을 한 번 둘러봐야 지도가 생긴다.
 # 안 하면 explore가 로봇 바로 옆(아직 안 본 곳)을 목표로 골라, Nav2가 "도착"과 재시도를 끝없이 반복하며 멈춰 있는다.
+# 순서가 중요하다: explore는 켜진 뒤에 새로 오는 지도만 받고, RTAB-Map은 지도가 바뀔 때만 보낸다.
+# 그래서 explore를 먼저 백그라운드로 켜 두고, 그다음 한 바퀴 돌아 지도가 갱신되게 한 뒤 fg로 앞으로 가져온다.
+# (explore는 지도를 받기 전까지 목표를 안 보내므로 회전과 부딪히지 않고, fg 후에는 Ctrl+C로 끌 수 있다)
 SPIN='ros2 action send_goal /robot_2/rotate_angle irobot_create_msgs/action/RotateAngle "{angle: 6.28, max_rotation_speed: 0.5}"'
 EXPLORE='ros2 run explore_lite explore --ros-args --params-file /root/ws/config/explore_params.yaml'
 if [ "$MODE" = mapping ]; then
   # undock은 이미 도크 밖이면 실패할 수 있으므로 ; 로 이어서, 실패해도 다음으로 넘어가게 한다
-  ctr_win E_explore "$UNDOCK; $SPIN; $EXPLORE" 0
+  ctr_win E_explore "$UNDOCK; $EXPLORE & sleep 5; $SPIN; fg" 0
 else
   ctr_win E_explore "$UNDOCK" 0
 fi
