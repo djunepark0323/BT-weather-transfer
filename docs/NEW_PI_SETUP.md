@@ -273,6 +273,10 @@ cd ~/robot2
 
 tmux 창을 그냥 닫으면 프로세스가 남는다. 꼭 `stop_all.sh`로 끈다.
 
+> **탐색 중에 로봇을 들어서 옮기지 않는다.** 비켜 줘야 하면 바닥에서 민다.
+> 로봇은 바퀴가 돈 양으로 위치를 계산하므로, 들어서 옮기면 지도상 위치가 틀어진다.
+> 로봇이 완전히 막혔을 때는 명령으로 씨름하지 말고, 손으로 도크 앞에 옮겨 dock한 뒤 처음부터 다시 시작하는 게 낫다 (아래 "막힐 때" 참고).
+
 **블루투스 결과** (`bt_logs/`)
 
 | 파일 | 내용 |
@@ -310,6 +314,7 @@ RUN.md의 `evl@evl`과 `192.168.1.156`은 예전 Pi 기준이므로, 지금 Pi�
 | `start_all.sh`: `시간 초과: 로봇 토픽 (/robot_2/odom)` | Pi나 SD카드를 바꾼 직후에 흔하다. `start_all.sh`가 로봇을 자동으로 한 번 재부팅하고 다시 기다린다. 직접 할 때는 `curl -X POST http://192.168.186.2/api/reboot` 후 **링 라이트가 흰색으로 멈출 때까지 (1~2분)** 기다린다. 재부팅 중에는 `/robot_2/cmd_vel` 등 몇 개만 보이는 게 정상. 재부팅 요청을 연달아 보내지 말 것 |
 | 재부팅해도 로봇 토픽이 계속 없음 | 노트북에서 `ssh -L 8080:192.168.186.2:80 사용자명@<Pi IP>` → 브라우저 `http://localhost:8080` → Application → Configuration: Namespace `/robot_2`, RMW `rmw_fastrtps_cpp`, Domain `0` |
 | 로봇이 조금 가다 멈춤, D_nav2에 `Reached the goal!` / `Goal succeeded`만 끝없이 반복 | 로봇 주변을 아직 못 봐서 생김. [RUN.md 8. 막힐 때](../robot/docs/RUN.md)의 같은 항목: explore를 켜 둔 채 제자리 한 바퀴 |
+| `spin failed` / `backup failed` / `failed to create plan`이 계속 반복, 목표를 바꿔도 ABORTED | 로봇이 지도에서 "벽 속에 있다"고 착각한 상태. **명령으로 풀려고 하지 말고 물리적으로 옮긴다**: 저장 → 손으로 도크 앞 1 m 안에 놓기 → `ros2 action send_goal /robot_2/dock irobot_create_msgs/action/Dock "{}"` → 처음부터 다시 시작. 자세한 내용: [RUN.md 8장](../robot/docs/RUN.md) |
 | `ping 192.168.186.2` 응답 없음 | usb0 설정 확인 ([INSTALL.md 2-2](../robot/docs/INSTALL.md)), 로봇 재부팅 |
 | 카메라가 `480M` | 다른 파란 포트에 꽂기, USB-C 커넥터 뒤집기 |
 | F_btlog에 `CONNECTED`가 안 뜸 | Jetson `bt-sender` 동작 확인 (`journalctl -u bt-sender -f`), 페어링 확인 |

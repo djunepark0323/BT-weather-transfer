@@ -561,6 +561,45 @@ sudo docker cp create3-slam:/root/ws/bt_logs ~/bt_logs
 
 ## 8. 막힐 때
 
+### 로봇이 "벽 속에 있다"고 착각할 때: 그냥 손으로 도크에 옮긴다
+
+**증상**: D_nav2 창에 아래가 계속 반복되고, 목표를 바꿔도 똑같이 실패한다.
+```
+Collision Ahead - Exiting Spin / spin failed / backup failed
+GridBased: failed to create plan
+Goal failed  (navigate_to_pose 결과: ABORTED)
+```
+
+**뜻**: 지도에서 로봇이 지금 서 있는 자리가 장애물과 겹쳐 있다고 판단한 상태다. 그래서 회전, 후진, 경로 계획이 전부 거부된다.
+원인은 카메라 노이즈로 생긴 가짜 점이거나, 위치 추정이 틀어진 것이다. 이 상태는 명령으로 풀려고 해도 잘 안 풀린다.
+costmap을 비워도 RTAB-Map 지도에서 같은 장애물이 바로 다시 들어오고, 위치 인식 모드에서도 위치를 다시 못 찾는 경우가 많다.
+
+**이럴 때는 붙잡고 있지 말고 물리적으로 옮기는 게 낫다.**
+
+1. 지금 지도를 남기고 싶으면 먼저 저장한다: `cd ~/robot2 && ./scripts/stop_all.sh --save 이름`
+2. 로봇을 손으로 들어서 **도크 앞 1 m 안**, 도크를 바라보게 놓는다.
+3. 도크에 올린다 (check 창 또는 컨테이너 안):
+   ```bash
+   ros2 action send_goal /robot_2/dock irobot_create_msgs/action/Dock "{}"
+   ```
+   이 명령은 Nav2 지도를 쓰지 않고 로봇 자체 센서로 도크를 찾으므로, 지도가 틀어져 있어도 된다.
+   도크가 잘 안 잡히면 그냥 손으로 도크 위에 올려도 된다.
+4. **처음부터 다시 시작한다**: `./scripts/stop_all.sh` → `./scripts/start_all.sh`
+
+**들어서 옮긴 뒤에는 그 세션을 계속 쓰지 않는다.**
+로봇은 바퀴가 돈 양으로 자기 위치를 계산하므로, 들어서 옮기면 옮겨진 걸 모른다.
+그래서 지도상으로는 여전히 원래 자리(벽 속)에 있다고 생각하고, 기울여 들면 높이(z) 오차까지 쌓인다.
+같은 세션에서 계속 움직이게 하면 지도가 더 틀어질 뿐이다.
+
+| 상황 | 할 것 |
+|---|---|
+| 탐색 중 로봇을 살짝 비켜 줘야 함 | **들지 말고 바닥에서 밀기** (바퀴가 돌아서 위치가 반영됨) |
+| 위 증상으로 완전히 막힘 | 저장 → 손으로 도크 앞에 옮김 → dock → 처음부터 다시 시작 |
+| 이미 들어서 옮겼음 | 그 세션은 버리고 도크에서 다시 시작 |
+
+### 그 밖의 증상
+
+
 | 증상 | 원인 / 해결 |
 |---|---|
 | `tf2_echo`: `frame "odom" does not exist` | 터미널 A 중계가 꺼져 있거나, 로봇 토픽이 아직 안 올라옴 (`grep robot_2`로 확인) |
@@ -574,6 +613,7 @@ sudo docker cp create3-slam:/root/ws/bt_logs ~/bt_logs
 | explore가 금방 `tried out`으로 끝남 + 로봇 안 움직임 | Nav2 명령이 로봇에 안 닿음. 위의 cmd_vel 항목 확인, 터미널 D에 `Failed`/`Aborting` 확인 |
 | Nav2가 `Timed out waiting for transform ... map` | RTAB-Map(터미널 C)이 아직 지도를 못 만듦. 카메라 토픽 확인 |
 | 이동 명령이 ABORTED | 로봇이 도크 위에 있음. undock 먼저 |
+| 이동 명령이 ABORTED + `spin failed`, `failed to create plan` 반복 | 로봇이 "벽 속에 있다"고 착각한 상태. 위 **"그냥 손으로 도크에 옮긴다"** 참고 |
 | `nav2_params.yaml`이 16줄 같은 작은 숫자 | 붙여넣기가 잘림. `cat > 파일 << 'EOF' ... EOF` 방식으로 다시 만들기 |
 | `scp`: `Could not resolve hostname` | `<Pi IP>` 같은 자리표시를 그대로 쳤음. `192.168.1.156`으로 |
 | `ros2 node list`에 `/relay`가 여러 개 | 이전에 켠 게 남아 있음. 1-1 컨테이너 재시작 |
