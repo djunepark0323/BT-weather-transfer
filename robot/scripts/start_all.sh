@@ -15,7 +15,7 @@
 #   B_camera   D435
 #   C_rtabmap  카메라 위치 TF + RTAB-Map
 #   D_nav2     Nav2
-#   E_explore  undock + 제자리 한 바퀴 + explore  ← 명령만 입력해 두고 Enter는 직접 누른다 (로봇이 움직이므로)
+#   E_explore  undock + 제자리 한 바퀴 + explore (localization 모드: undock + 한 바퀴 + 목표 보내는 법 안내)  ← 명령만 입력해 두고 Enter는 직접 누른다 (로봇이 움직이므로)
 #   F_btlog    bt_pose_logger.py          (--bt-mac 줬을 때)
 #   G_bttx     기존 블루투스 자동전송      (--bt-cmd 줬을 때, Pi 호스트)
 #   H_btmon    bt_rssi_monitor.py         (--bt-mac 줬을 때, Pi 호스트, sudo 비밀번호 입력)
@@ -217,7 +217,9 @@ if [ "$MODE" = mapping ]; then
   # undock은 이미 도크 밖이면 실패할 수 있으므로 ; 로 이어서, 실패해도 다음으로 넘어가게 한다
   ctr_win E_explore "$UNDOCK; $EXPLORE & sleep 5; $SPIN; fg" 0
 else
-  ctr_win E_explore "$UNDOCK" 0
+  # 위치 인식 모드: undock 후 한 바퀴 돌아 지도에서 자기 위치를 찾게 하고, 다음 할 일을 화면에 안내한다
+  GOTO_HINT='echo; echo "== 위치를 찾았으면 (C_rtabmap 창 확인) 목표 보내기. 예: (0,0)으로 =="; echo "ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \"{pose: {header: {frame_id: map}, pose: {position: {x: 0.0, y: 0.0}, orientation: {w: 1.0}}}}\""; echo "도크에 올리기: ros2 action send_goal /robot_2/dock irobot_create_msgs/action/Dock \"{}\""'
+  ctr_win E_explore "$UNDOCK; $SPIN; $GOTO_HINT" 0
 fi
 
 # =============================================================================
