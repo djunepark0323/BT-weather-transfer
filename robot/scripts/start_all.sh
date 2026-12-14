@@ -6,6 +6,7 @@
 #
 #   ./scripts/start_all.sh                         # 새 지도 만들기 (mapping)
 #   ./scripts/start_all.sh --mode localization     # 예전 지도로 위치 인식 (RUN.md 6장)
+#   ./scripts/start_all.sh --no-robot-reboot       # 로봇 토픽이 안 보여도 로봇을 자동 재부팅하지 않음
 #   ./scripts/start_all.sh --bt-mac AA:BB:CC:DD:EE:FF \
 #                  --bt-cmd "python3 ~/bt_auto_send.py"   # 블루투스 좌표 기록까지 (RUN.md 7장)
 #
@@ -39,6 +40,7 @@ BT_LOGGER_HOST="$(pick bt_pose_logger.py)"
 
 MODE=mapping
 RESTART=1
+ROBOT_REBOOT=1   # 로봇 토픽이 안 보이면 로봇을 자동으로 한 번 재부팅 (--no-robot-reboot 로 끄기)
 BT_MAC=""
 BT_CMD=""
 
@@ -48,6 +50,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --mode)        MODE="$2"; shift 2 ;;
     --no-restart)  RESTART=0; shift ;;
+    --no-robot-reboot) ROBOT_REBOOT=0; shift ;;
     --bt-mac)      BT_MAC="$2"; shift 2 ;;
     --bt-cmd)      BT_CMD="$2"; shift 2 ;;
     -h|--help)     usage ;;
@@ -142,9 +145,20 @@ if command -v lsusb >/dev/null; then
   fi
 fi
 
-wait_for "로봇 토픽 (/robot_2/odom)" 180 \
-  "ros2 topic list --no-daemon --spin-time 3 | grep -qx /robot_2/odom" \
-  || die "로봇 토픽이 안 올라옵니다. 로봇 재부팅: curl -X POST http://$ROBOT_IP/api/reboot"
+# 로봇 토픽: Pi나 SD카드를 바꾼 직후에는 ping은 되는데 토픽이 안 보이는 일이 흔하다.
+# 그때는 로봇을 한 번 재부팅하면 풀리므로, 자동으로 한 번 재부팅하고 다시 기다린다.
+ODOM_CHECK="ros2 topic list --no-daemon --spin-time 3 | grep -qx /robot_2/odom"
+if ! wait_for "로봇 토픽 (/robot_2/odom)" 90 "$ODOM_CHECK"; then
+  if [ "$ROBOT_REBOOT" = 1 ]; then
+    warn "로봇이 토픽을 안 보냅니다. 로봇을 한 번 재부팅합니다 (로봇은 움직이지 않음, 1~2분)"
+    curl -s -m 5 -X POST "http://$ROBOT_IP/api/reboot" >/dev/null || warn "재부팅 요청 실패 (계속 기다려 봅니다)"
+    sleep 30   # 로봇이 내려갔다 다시 올라오기 시작할 때까지
+    wait_for "로봇 재부팅 후 토픽 (/robot_2/odom)" 240 "$ODOM_CHECK" \
+      || die "재부팅 후에도 로봇 토픽이 없습니다. 로봇 웹페이지 설정 확인 (Namespace /robot_2, rmw_fastrtps_cpp, Domain 0): docs/NEW_PI_SETUP.md '막힐 때'"
+  else
+    die "로봇 토픽이 안 올라옵니다. 로봇 재부팅: curl -X POST http://$ROBOT_IP/api/reboot  (1~2분 뒤 다시 실행)"
+  fi
+fi
 
 # 지도 파일 확인 / 백업
 if [ "$MODE" = mapping ]; then

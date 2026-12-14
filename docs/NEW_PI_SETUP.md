@@ -307,6 +307,8 @@ RUN.md의 `evl@evl`과 `192.168.1.156`은 예전 Pi 기준이므로, 지금 Pi�
 | `git push`가 비밀번호를 물음 | `gh auth login` 후 다시 push |
 | `docker ps`가 `permission denied` | 처음 설치 후 재접속을 안 함. `tmux kill-server` → `exit` → 다시 SSH 접속 (tmux가 켜져 있으면 재접속해도 예전 권한이 남음) |
 | tmux 창마다 비밀번호를 물음 | 위와 같음 |
+| `start_all.sh`: `시간 초과: 로봇 토픽 (/robot_2/odom)` | Pi나 SD카드를 바꾼 직후에 흔하다. `start_all.sh`가 로봇을 자동으로 한 번 재부팅하고 다시 기다린다. 직접 할 때는 `curl -X POST http://192.168.186.2/api/reboot` 후 **링 라이트가 흰색으로 멈출 때까지 (1~2분)** 기다린다. 재부팅 중에는 `/robot_2/cmd_vel` 등 몇 개만 보이는 게 정상. 재부팅 요청을 연달아 보내지 말 것 |
+| 재부팅해도 로봇 토픽이 계속 없음 | 노트북에서 `ssh -L 8080:192.168.186.2:80 사용자명@<Pi IP>` → 브라우저 `http://localhost:8080` → Application → Configuration: Namespace `/robot_2`, RMW `rmw_fastrtps_cpp`, Domain `0` |
 | `ping 192.168.186.2` 응답 없음 | usb0 설정 확인 ([INSTALL.md 2-2](../robot/docs/INSTALL.md)), 로봇 재부팅 |
 | 카메라가 `480M` | 다른 파란 포트에 꽂기, USB-C 커넥터 뒤집기 |
 | F_btlog에 `CONNECTED`가 안 뜸 | Jetson `bt-sender` 동작 확인 (`journalctl -u bt-sender -f`), 페어링 확인 |
