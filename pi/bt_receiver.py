@@ -33,6 +33,33 @@ RECV_TIMEOUT = 60  # If nothing arrives for this many seconds, treat the connect
 log = logging.getLogger("bt_receiver")
 
 
+# ---------- Transfer events for other programs (e.g. the robot's bt_pose_logger) ----------
+
+class Notifier:
+    """Sends one-line JSON events over UDP to 127.0.0.1:<port>.
+
+    Events: connected, file (result OK/DUP/NG/SEQ_RESET), closed (files, normal).
+    UDP to localhost never blocks or fails the transfer; with nobody listening
+    the packets are simply dropped. Port 0 turns this off.
+    """
+
+    def __init__(self, port):
+        self.port = port
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM) if port else None
+
+    def send(self, event, **fields):
+        if not self.sock:
+            return
+        msg = {"event": event, "time": datetime.now().isoformat(timespec="milliseconds"), **fields}
+        try:
+            self.sock.sendto(json.dumps(msg).encode(), ("127.0.0.1", self.port))
+        except OSError:
+            pass
+
+
+notify = Notifier(0)
+
+
 # ---------- Last received seq (rebuilt from received_log.csv) ----------
 
 class SeqState:
@@ -144,6 +171,7 @@ def handle_one_file(conn, peer, dirs, state, max_size):
     if h.digest() != expected:
         os.remove(part)
         append_received_log(rlog, peer, seq, name, size, hexd, "NG")
+        notify.send("file", peer=peer, seq=seq, name=name, bytes=size, result="NG")
         log.warning("NG  seq=%d %s: SHA-256 mismatch", seq, name)
         conn.sendall(b"NG")
         return True
@@ -155,6 +183,7 @@ def handle_one_file(conn, peer, dirs, state, max_size):
             # True duplicate (our OK reply was lost and the sender resent it)
             os.remove(part)
             append_received_log(rlog, peer, seq, name, size, hexd, "DUP")
+            notify.send("file", peer=peer, seq=seq, name=name, bytes=size, result="DUP")
             log.info("DUP seq=%d %s: already received, discarded, replying OK", seq, name)
             conn.sendall(b"OK")
             return True
@@ -164,6 +193,7 @@ def handle_one_file(conn, peer, dirs, state, max_size):
         os.replace(part, final)
         os.chmod(final, 0o444)
         append_received_log(rlog, peer, seq, name, size, hexd, "SEQ_RESET")
+        notify.send("file", peer=peer, seq=seq, name=name, bytes=size, result="SEQ_RESET")
         log.warning("SEQ_RESET seq=%d %s: seq already used (last=%d) but content differs; "
                     "kept as %s. Was the sender's next_seq.txt reset?", seq, name, last, final)
         conn.sendall(b"OK")
@@ -177,6 +207,7 @@ def handle_one_file(conn, peer, dirs, state, max_size):
     os.chmod(final, 0o444)  # Preserve the original: read-only
     append_received_log(rlog, peer, seq, name, size, hexd, "OK")  # written to disk before we reply OK
     state.update(peer, seq)
+    notify.send("file", peer=peer, seq=seq, name=name, bytes=size, result="OK")
     log.info("OK  seq=%d %s (%d bytes) sha256=%s... -> %s", seq, name, size, hexd[:12], final)
     conn.sendall(b"OK")
     return True
@@ -228,7 +259,11 @@ def main():
     p.add_argument("--base", default=os.path.expanduser("~/bt_data"), help="Storage folder (default ~/bt_data)")
     p.add_argument("--max-size", type=int, default=2 * 1024**3, help="Max file size in bytes (default 2GB)")
     p.add_argument("--tcp", type=int, help="For testing: use a localhost TCP port instead of Bluetooth")
+    p.add_argument("--notify-port", type=int, default=5006,
+                   help="Send transfer events as UDP JSON to 127.0.0.1:PORT (default 5006, 0 = off)")
     args = p.parse_args()
+    global notify
+    notify = Notifier(args.notify_port)
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
 
@@ -260,14 +295,20 @@ def main():
             conn.close()
             continue
         log.info("Connected: %s", peer)
+        notify.send("connected", peer=peer)
         conn.settimeout(RECV_TIMEOUT)
+        files = 0
+        normal = False
         try:
             while handle_one_file(conn, peer, dirs, state, args.max_size):
-                pass
+                files += 1
         except (ConnectionError, ValueError, OSError) as e:
+            # "no more files" = the sender finished its queue and hung up on purpose
+            normal = "normal close" in str(e)
             log.info("Connection closed (%s): %s", peer, e)
         finally:
             conn.close()
+            notify.send("closed", peer=peer, files=files, normal=normal)
 
 
 if __name__ == "__main__":

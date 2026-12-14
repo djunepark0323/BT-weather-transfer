@@ -220,8 +220,9 @@ which hcitool btmgmt      # 둘 중 하나는 나와야 신호 세기를 읽을 
 **송신 서비스** (Jetson). Pi의 MAC이 바뀌었다면 새 MAC으로 다시 설치한다.
 ```bash
 cd BT-weather-transfer/jetson
-./install.sh --pi <PI_MAC> --fake --fake-interval 2
+./install.sh --pi <PI_MAC> --interval 3 --fake --fake-interval 2
 ```
+`--interval 3`: 3초마다 연결을 시도해서 신호 세기를 더 자주 잰다 (기본 10초).
 
 ## 10. 맵 만들기 (매번)
 
@@ -239,6 +240,8 @@ lsusb -t | grep -B2 -i video
 cd ~/robot2
 ./scripts/start_all.sh                          # 맵만
 ./scripts/start_all.sh --bt-mac <JETSON_MAC>    # 맵 + 블루투스 좌표 기록
+./scripts/start_all.sh --bt-mac <JETSON_MAC> --bt-stop
+# 맵 + 신호가 가장 센 지점으로 돌아가 멈춤 → 좌표 표시 → Jetson 파일을 다 받으면 탐색 재개 (RUN.md 7-7)
 ```
 - 단계마다 준비됐는지 확인하고, 막히면 어디서 막혔는지 알려주고 멈춘다.
 - 예전 `rtabmap.db`는 `~/maps_backup/`에 자동으로 백업한 다음 새 지도를 시작한다.

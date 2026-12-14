@@ -555,7 +555,72 @@ sudo docker cp create3-slam:/root/ws/bt_logs ~/bt_logs
 - 로거가 `No TF map->base_link yet` 경고를 내면 RTAB-Map(C)이나 중계(A)가 안 켜진 것. 좌표 없이 기록만 된다.
 - 연결은 기존 스크립트가 시도할 때 생긴다. 로봇이 빨리 지나가면 연결되기 전에 범위를 벗어날 수 있다. 속도를 낮추거나, 기기 근처에서 잠깐 멈추게 하면 잡히기 쉽다.
 - RSSI가 계속 비어 있으면 `sudo hcitool rssi <MAC>`를 연결 중에 직접 쳐서 값이 나오는지 확인한다.
-- 포트 5005가 이미 쓰이면 둘 다 `--port 5006`처럼 같은 번호로 바꾼다.
+- 포트 5005가 이미 쓰이면 둘 다 `--port 5007`처럼 같은 번호로 바꾼다. (5006은 수신 서비스의 전송 알림이 쓴다, 7-7)
+
+### 7-7. 신호가 가장 센 지점에서 멈추고, 파일을 다 받은 뒤 다시 탐색하기 (`--bt-stop`)
+
+맵핑 중에 Jetson 근처를 지나가면 로봇이 스스로:
+
+1. 신호가 가장 셌던 지점을 지나친 걸 알아챈다
+   - 신호가 최고값보다 4 이상 떨어지거나 (`--drop`)
+   - 연결됐다가 20초 동안 다시 연결이 안 되면 (`--lost-sec`)
+2. 탐색(explore)을 잠깐 멈추고, **가장 셌던 지점으로 되돌아가 멈춘다** (Nav2)
+3. F_btlog 창에 **좌표를 크게 표시**하고 `bt_hotspot_*.json`의 `stop`에 저장한다
+4. Jetson이 **쌓인 파일을 다 보내고 연결을 끊을 때까지** 기다린다 (최대 120초, `--transfer-timeout`)
+5. 탐색을 다시 시작한다
+
+Jetson 하나에 **한 번만** 멈춘다. 그 뒤로는 기록만 한다.
+
+**준비** (9단계/NEW_PI_SETUP 9단계와 같음)
+- Pi: 수신 서비스 설치 `./setup.sh --bt-allow <JETSON_MAC>` (이미 설치했으면 `git pull` 후 `sudo systemctl restart bt-receiver`. 새 버전이 전송 알림을 보낸다)
+- Jetson: 연결이 자주 일어나야 신호를 촘촘히 잰다. 보낼 파일이 계속 생기게, 시도 간격을 짧게:
+  ```bash
+  ./install.sh --pi <PI_MAC> --interval 3 --fake --fake-interval 2
+  ```
+
+**실행**
+```bash
+./scripts/start_all.sh --bt-mac <JETSON_MAC> --bt-stop
+```
+H_btmon 창에서 sudo 비밀번호를 넣고, E_explore 창에서 Enter.
+
+멈추면 F_btlog 창(`Ctrl+b` 다음 `5`)에 이렇게 뜬다:
+```
+================================================================
+  STOPPED AT THE STRONGEST BLUETOOTH POINT
+  strongest point : x=2.61  y=-1.10  rssi=-2
+  robot is at     : (2.58, -1.07)
+  waiting for the Jetson to send its queue (max 120 s)...
+================================================================
+RX OK seq=41 weather_....csv (612 bytes)
+RX OK seq=42 weather_....csv (612 bytes)
+RX connection closed: 2 file(s), normal=True
+
+>>> transfer complete (2 file(s)). Resuming exploration.
+```
+
+**동작 방식**
+- 수신 서비스(`pi/bt_receiver.py`)가 파일을 받을 때마다, 그리고 Jetson이 큐를 다 보내고 정상적으로 끊을 때 UDP(127.0.0.1:5006)로 알린다.
+  로거는 "멈춘 뒤 파일을 1개 이상 받고 + 정상 종료"를 보면 큐가 빈 것으로 본다.
+- 탐색 일시정지/재개는 explore_lite의 `/explore/resume` 토픽(false/true)으로 한다.
+- 최고점까지 못 가면 (Nav2 실패, 90초 초과) 그 자리에서 멈추고 똑같이 전송을 기다린다. 화면에 "could not reach it exactly"로 표시된다.
+- 중간에 F_btlog 창을 Ctrl+C로 끄면 탐색을 다시 켜고 끝난다 (멈춘 채로 남지 않게).
+
+**조정** (F_btlog 창에서 Ctrl+C 후 옵션을 붙여 다시 실행)
+```bash
+python3 /root/ws/scripts/bt_pose_logger.py --stop-at-best --drop 6 --lost-sec 30 --transfer-timeout 180
+```
+| 옵션 | 기본 | 뜻 |
+|---|---|---|
+| `--drop` | 4 | 최고값보다 이만큼 약해지면 지나친 것으로 봄. 너무 일찍 멈추면 키운다 |
+| `--min-samples` | 3 | 판단하기 전에 필요한 연결 샘플 수 |
+| `--lost-sec` | 20 | 연결이 이 시간 동안 없으면 지나친 것으로 봄. Jetson `--interval`보다 넉넉히 |
+| `--nav-timeout` | 90 | 최고점으로 돌아가는 최대 시간 |
+| `--transfer-timeout` | 120 | 전송을 기다리는 최대 시간 |
+
+**주의**
+- 신호 세기는 연결된 순간에만 읽히므로 Jetson `--interval`이 길면 최고점이 덜 정확하다 (7-6).
+- 최고점으로 돌아가는 건 Nav2라서, 8장의 "벽 속에 있다" 증상이 있으면 못 간다. 그때는 그 자리에서 전송만 기다린다.
 
 ---
 

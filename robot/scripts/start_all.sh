@@ -9,6 +9,8 @@
 #   ./scripts/start_all.sh --no-robot-reboot       # 로봇 토픽이 안 보여도 로봇을 자동 재부팅하지 않음
 #   ./scripts/start_all.sh --bt-mac AA:BB:CC:DD:EE:FF \
 #                  --bt-cmd "python3 ~/bt_auto_send.py"   # 블루투스 좌표 기록까지 (RUN.md 7장)
+#   ./scripts/start_all.sh --bt-mac <JETSON_MAC> --bt-stop
+#                  # 맵핑 중 신호가 가장 센 지점으로 돌아가 멈추고, Jetson 큐를 다 받은 뒤 탐색 재개 (RUN.md 7-7)
 #
 # tmux 창(탭) 구성:
 #   A_relay    중계 (/robot_2/tf -> /tf, /cmd_vel -> /robot_2/cmd_vel)
@@ -16,8 +18,8 @@
 #   C_rtabmap  카메라 위치 TF + RTAB-Map
 #   D_nav2     Nav2
 #   E_explore  undock + 제자리 한 바퀴 + explore (localization 모드: undock + 한 바퀴 + 목표 보내는 법 안내)  ← 명령만 입력해 두고 Enter는 직접 누른다 (로봇이 움직이므로)
-#   F_btlog    bt_pose_logger.py          (--bt-mac 줬을 때)
-#   G_bttx     기존 블루투스 자동전송      (--bt-cmd 줬을 때, Pi 호스트)
+#   F_btlog    bt_pose_logger.py          (--bt-mac 줬을 때, --bt-stop이면 멈춤/전송/재개까지)
+#   G_bttx     수신 서비스 로그(bt-receiver), 또는 --bt-cmd로 준 명령 (Pi 호스트)
 #   H_btmon    bt_rssi_monitor.py         (--bt-mac 줬을 때, Pi 호스트, sudo 비밀번호 입력)
 #   check      빈 컨테이너 셸 (확인용)
 #
@@ -43,6 +45,7 @@ RESTART=1
 ROBOT_REBOOT=1   # 로봇 토픽이 안 보이면 로봇을 자동으로 한 번 재부팅 (--no-robot-reboot 로 끄기)
 BT_MAC=""
 BT_CMD=""
+BT_STOP=0
 
 # ---------- 인자 ----------
 usage() { sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'; exit 0; }
@@ -53,11 +56,14 @@ while [ $# -gt 0 ]; do
     --no-robot-reboot) ROBOT_REBOOT=0; shift ;;
     --bt-mac)      BT_MAC="$2"; shift 2 ;;
     --bt-cmd)      BT_CMD="$2"; shift 2 ;;
+    --bt-stop)     BT_STOP=1; shift ;;
     -h|--help)     usage ;;
     *) echo "알 수 없는 옵션: $1 (--help 참고)"; exit 1 ;;
   esac
 done
 case "$MODE" in mapping|localization) ;; *) echo "--mode는 mapping 또는 localization"; exit 1 ;; esac
+if [ "$BT_STOP" = 1 ] && [ -z "$BT_MAC" ]; then echo "--bt-stop은 --bt-mac <JETSON_MAC>과 같이 써야 합니다"; exit 1; fi
+if [ "$BT_STOP" = 1 ] && [ "$MODE" != mapping ]; then echo "--bt-stop은 맵핑(explore) 중에만 씁니다. localization 모드에서는 빼세요"; exit 1; fi
 
 # ---------- 출력 ----------
 log()  { printf '\033[1;36m[start_all]\033[0m %s\n' "$*"; }
@@ -241,12 +247,21 @@ if [ -n "$BT_MAC" ]; then
   fi
 fi
 if [ -n "$BT_MAC" ]; then
-  ctr_win F_btlog "python3 $BT_LOGGER_CTR"
+  if [ "$BT_STOP" = 1 ]; then
+    ctr_win F_btlog "python3 $BT_LOGGER_CTR --stop-at-best"
+  else
+    ctr_win F_btlog "python3 $BT_LOGGER_CTR"
+  fi
   sleep 3
   if [ -n "$BT_CMD" ]; then
     host_win G_bttx "$BT_CMD"
+  elif systemctl is-active --quiet bt-receiver 2>/dev/null; then
+    # 수신은 systemd 서비스(pi/install.sh)가 이미 하고 있음. 여기서는 로그만 본다.
+    host_win G_bttx "journalctl -u bt-receiver -f -n 5 || sudo journalctl -u bt-receiver -f -n 5"
   else
-    host_win G_bttx "echo '기존 블루투스 자동전송 스크립트를 여기서 직접 실행하세요 (또는 --bt-cmd 옵션)'"
+    warn "bt-receiver 서비스가 안 돌고 있습니다. 파일을 받으려면: cd ~/BT-weather-transfer && ./setup.sh --bt-allow <JETSON_MAC>"
+    [ "$BT_STOP" = 1 ] && warn "--bt-stop: 수신 서비스가 없으면 최고점에서 전송을 기다리다 시간 초과(120초) 후 탐색을 재개합니다."
+    host_win G_bttx "echo 'bt-receiver 서비스가 없습니다: cd ~/BT-weather-transfer && ./setup.sh --bt-allow <JETSON_MAC>'"
   fi
   [ -f "$BT_MONITOR" ] || warn "$BT_MONITOR 가 없습니다. H_btmon 창에서 경로를 고쳐 실행하세요."
   host_win H_btmon "sudo python3 $BT_MONITOR --mac $BT_MAC"
@@ -266,6 +281,7 @@ $(printf '\033[1;32m')준비 완료 ($MODE 모드)$(printf '\033[0m')
   - 잠깐 나가기: Ctrl+b 누른 뒤 d   (모두 계속 돌아감. 다시 보기: tmux attach -t $SESSION)
   - 끄기:      ./scripts/stop_all.sh    (지도 저장까지: ./scripts/stop_all.sh --save 이름)
 $( [ -n "$BT_MAC" ] && echo "  - H_btmon 창에서 sudo 비밀번호를 입력해야 블루투스 모니터가 시작됩니다." )
+$( [ "$BT_STOP" = 1 ] && echo "  - --bt-stop: 신호가 가장 센 지점에서 멈추면 F_btlog 창(Ctrl+b 5)에 좌표가 크게 표시됩니다." )
 
 EOF
 sleep 2
